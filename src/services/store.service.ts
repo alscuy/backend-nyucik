@@ -17,9 +17,9 @@ export const getStoreStatus = async () => {
     manual_open: manualOpen,
     has_staff: hasStaff,
     reason: !hasStaff
-      ? "Tidak ada petugas siap"
+      ? "No staff available"
       : !manualOpen
-        ? "Toko ditutup admin"
+        ? "Store closed by admin"
         : null,
   };
 };

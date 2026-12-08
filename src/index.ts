@@ -36,8 +36,8 @@ app.use(morgan("dev"));
 app.get("/", (_req: Request, res: Response) => {
   res.json({
     success: true,
-    message: "API Nyucik - Self Service Laundry berjalan ",
-    docs: "Lihat README.md untuk daftar endpoint",
+    message: "Nyucik API - Self Service Laundry is running",
+    docs: "See README.md for the endpoint list",
     base_url: "/api/v1",
   });
 });
@@ -60,8 +60,8 @@ const start = async () => {
   await testConnection();
   startAutoCancelScheduler();
   app.listen(PORT, () => {
-    console.log(` Server berjalan di http://localhost:${PORT}`);
-    console.log(`   Base URL API: /api/v1`);
+    console.log(` Server running at http://localhost:${PORT}`);
+    console.log(`   API base URL: /api/v1`);
   });
 };
 

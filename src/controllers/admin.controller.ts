@@ -37,7 +37,7 @@ export const dashboard = async (_req: AuthRequest, res: Response) => {
       bookings_today: Number(bookingsToday.total),
       revenue: { booking, product, total: booking + product },
     },
-    "Dashboard berhasil diambil"
+    "Dashboard fetched"
   );
 };
 
@@ -49,7 +49,7 @@ export const listUsers = async (_req: AuthRequest, res: Response) => {
   rows.forEach((row: any) => {
     row.balance = Number(row.balance);
   });
-  return success(res, rows, "Data semua user berhasil diambil");
+  return success(res, rows, "Users fetched");
 };
 
 export const getUserDetail = async (req: AuthRequest, res: Response) => {
@@ -58,7 +58,7 @@ export const getUserDetail = async (req: AuthRequest, res: Response) => {
      FROM users WHERE id = ?`,
     [req.params.id]
   );
-  if (!user) return fail(res, "User tidak ditemukan", 404);
+  if (!user) return fail(res, "User not found", 404);
   user.balance = Number(user.balance);
 
   const bookings = await query(
@@ -95,7 +95,7 @@ export const getUserDetail = async (req: AuthRequest, res: Response) => {
     transaction.balance_after = Number(transaction.balance_after);
   });
 
-  return success(res, { user, bookings, topUps: topUpRows, transactions }, "Detail user berhasil diambil");
+  return success(res, { user, bookings, topUps: topUpRows, transactions }, "User detail fetched");
 };
 
 const toNumber = (value: unknown): number => Number(value ?? 0);
@@ -104,7 +104,6 @@ const dateKey = (value: unknown): string => String(value ?? "").slice(0, 10);
 
 type DateRange = { start?: string; end?: string; error?: string };
 
-/// Baca filter ?start_date=YYYY-MM-DD&end_date=YYYY-MM-DD (opsional).
 const readDateRange = (req: AuthRequest): DateRange => {
   const pattern = /^\d{4}-\d{2}-\d{2}$/;
   const start =
@@ -117,16 +116,15 @@ const readDateRange = (req: AuthRequest): DateRange => {
       : undefined;
 
   if (start && !pattern.test(start))
-    return { error: "start_date harus format YYYY-MM-DD" };
+    return { error: "start_date must be in YYYY-MM-DD format" };
   if (end && !pattern.test(end))
-    return { error: "end_date harus format YYYY-MM-DD" };
+    return { error: "end_date must be in YYYY-MM-DD format" };
   if (start && end && start > end)
-    return { error: "start_date harus sama atau sebelum end_date" };
+    return { error: "start_date must be on or before end_date" };
 
   return { start, end };
 };
 
-/// Daftar pemasukan (laundry + produk), pengeluaran, dan rekap per tanggal.
 export const revenueDetail = async (req: AuthRequest, res: Response) => {
   const range = readDateRange(req);
   if (range.error) return fail(res, range.error, 400);
@@ -282,7 +280,7 @@ export const revenueDetail = async (req: AuthRequest, res: Response) => {
         loss: Math.max(0, -net),
       },
     },
-    "Detail omzet berhasil diambil"
+    "Revenue detail fetched"
   );
 };
 
@@ -311,7 +309,7 @@ export const listExpenses = async (req: AuthRequest, res: Response) => {
   rows.forEach((row: any) => {
     row.amount = toNumber(row.amount);
   });
-  return success(res, rows, "Data pengeluaran berhasil diambil");
+  return success(res, rows, "Expenses fetched");
 };
 
 export const createExpense = async (req: AuthRequest, res: Response) => {
@@ -326,7 +324,7 @@ export const createExpense = async (req: AuthRequest, res: Response) => {
       [result[0].insertId]
     );
     if (expense) expense.amount = toNumber(expense.amount);
-    return success(res, expense, "Pengeluaran berhasil ditambahkan", 201);
+    return success(res, expense, "Expense added", 201);
   } catch (err: any) {
     if (err.name === "ZodError")
       return fail(
@@ -345,7 +343,7 @@ export const updateExpense = async (req: AuthRequest, res: Response) => {
       "SELECT id FROM expenses WHERE id = ?",
       [req.params.id]
     );
-    if (!existing) return notFound("Pengeluaran tidak ditemukan");
+    if (!existing) return notFound("Expense not found");
 
     const data = expenseSchema.partial().parse(req.body);
 
@@ -356,7 +354,7 @@ export const updateExpense = async (req: AuthRequest, res: Response) => {
       values.push(value);
     }
     if (fields.length === 0)
-      return fail(res, "Tidak ada data yang diubah", 400);
+      return fail(res, "No changes provided", 400);
 
     values.push(req.params.id);
     await pool.query(
@@ -369,7 +367,7 @@ export const updateExpense = async (req: AuthRequest, res: Response) => {
       [req.params.id]
     );
     if (updated) updated.amount = toNumber(updated.amount);
-    return success(res, updated, "Pengeluaran berhasil diperbarui");
+    return success(res, updated, "Expense updated");
   } catch (err: any) {
     if (err.name === "ZodError")
       return fail(
@@ -387,7 +385,7 @@ export const deleteExpense = async (req: AuthRequest, res: Response) => {
     "SELECT id FROM expenses WHERE id = ?",
     [req.params.id]
   );
-  if (!existing) return notFound("Pengeluaran tidak ditemukan");
+  if (!existing) return notFound("Expense not found");
   await pool.query("DELETE FROM expenses WHERE id = ?", [req.params.id]);
-  return success(res, null, "Pengeluaran berhasil dihapus");
+  return success(res, null, "Expense deleted");
 };

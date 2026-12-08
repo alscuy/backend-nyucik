@@ -24,15 +24,15 @@ export const createBooking = async (req: AuthRequest, res: Response) => {
     const data = createBookingSchema.parse(req.body);
 
     if (!(await storeIsOpen())) {
-      return fail(res, "Toko sedang tutup. Laundry belum bisa dipesan sekarang.", 409);
+      return fail(res, "Store is closed, you can't book right now.", 409);
     }
 
     const { machineColumn, table } = machineInfo(data);
     const machine: any = await queryOne(`SELECT * FROM ${table} WHERE id = ?`, [data.machine_id]);
 
-    if (!machine) return fail(res, "Mesin tidak ditemukan", 404);
+    if (!machine) return fail(res, "Machine not found", 404);
     if (machine.status !== "AVAILABLE") {
-      return fail(res, `Mesin ${machine.code} sedang ${machine.status}, pilih mesin lain`, 409);
+      return fail(res, `Machine ${machine.code} is ${machine.status}, pick another machine`, 409);
     }
 
     const active: any = await queryOne(
@@ -41,15 +41,15 @@ export const createBooking = async (req: AuthRequest, res: Response) => {
       [data.machine_id]
     );
     if (active) {
-      return fail(res, `Mesin ${machine.code} sedang dipakai, pilih mesin lain`, 409);
+      return fail(res, `Machine ${machine.code} is in use, pick another machine`, 409);
     }
 
     if (!req.file) {
       return fail(
         res,
         data.machine_type === "WASHING"
-          ? "Foto cucian yang mau dicuci wajib diupload (field: photo)"
-          : "Foto cucian yang mau dikeringkan wajib diupload (field: photo)",
+          ? "Photo of the laundry to wash is required (field: photo)"
+          : "Photo of the laundry to dry is required (field: photo)",
         400
       );
     }
@@ -83,7 +83,7 @@ export const createBooking = async (req: AuthRequest, res: Response) => {
     return success(
       res,
       { ...booking, machine_code: machine.code, duration_minutes: DURATION_MINUTES },
-      `Laundry berhasil dibuat. Silakan bayar pakai saldo.`,
+      `Laundry booked. Pay with your balance.`,
       201
     );
   } catch (err: any) {
@@ -102,7 +102,7 @@ export const getMyBookings = async (req: AuthRequest, res: Response) => {
   rows.forEach((row: any) => {
     row.total_price = Number(row.total_price);
   });
-  return success(res, rows, "Riwayat laundry berhasil diambil");
+  return success(res, rows, "Laundry history fetched");
 };
 
 export const getBookingDetail = async (req: AuthRequest, res: Response) => {
@@ -111,12 +111,12 @@ export const getBookingDetail = async (req: AuthRequest, res: Response) => {
     `SELECT b.*, u.full_name, u.phone FROM bookings b JOIN users u ON u.id = b.user_id WHERE b.id = ?`,
     [req.params.id]
   );
-  if (!booking) return fail(res, "Laundry tidak ditemukan", 404);
+  if (!booking) return fail(res, "Laundry not found", 404);
   if (booking.user_id !== req.user!.id && req.user!.role !== "ADMIN") {
-    return fail(res, "Laundry ini bukan milikmu", 403);
+    return fail(res, "This laundry isn't yours", 403);
   }
   booking.total_price = Number(booking.total_price);
-  return success(res, booking, "Detail laundry berhasil diambil");
+  return success(res, booking, "Laundry detail fetched");
 };
 
 export const getAllBookings = async (_req: AuthRequest, res: Response) => {
@@ -128,15 +128,15 @@ export const getAllBookings = async (_req: AuthRequest, res: Response) => {
   rows.forEach((row: any) => {
     row.total_price = Number(row.total_price);
   });
-  return success(res, rows, "Semua laundry berhasil diambil");
+  return success(res, rows, "All bookings fetched");
 };
 
 export const payBooking = async (req: AuthRequest, res: Response) => {
   const booking: any = await queryOne("SELECT * FROM bookings WHERE id = ?", [req.params.id]);
-  if (!booking) return fail(res, "Laundry tidak ditemukan", 404);
-  if (booking.user_id !== req.user!.id) return fail(res, "Laundry ini bukan milikmu", 403);
+  if (!booking) return fail(res, "Laundry not found", 404);
+  if (booking.user_id !== req.user!.id) return fail(res, "This laundry isn't yours", 403);
   if (booking.status !== "PENDING") {
-    return fail(res, `Laundry sudah berstatus ${booking.status}, tidak bisa dibayar lagi`, 409);
+    return fail(res, `Laundry is already ${booking.status}, can't pay again`, 409);
   }
 
   const { machineColumn, table } = machineInfo(booking);
@@ -149,7 +149,7 @@ export const payBooking = async (req: AuthRequest, res: Response) => {
       const before = Number(userRows[0].balance);
       const amount = Number(booking.total_price);
       if (before < amount) {
-        throw new Error(`Saldo tidak cukup. Saldo: Rp${before}, total: Rp${amount}. Top up dulu.`);
+        throw new Error(`Not enough balance. Balance: Rp${before}, total: Rp${amount}. Top up first.`);
       }
       const after = before - amount;
 
@@ -157,7 +157,7 @@ export const payBooking = async (req: AuthRequest, res: Response) => {
       await conn.query(
         `INSERT INTO wallet_transactions (user_id, type, amount, balance_before, balance_after, reference_type, reference_id, description)
          VALUES (?, 'PAYMENT', ?, ?, ?, 'BOOKING', ?, ?)`,
-        [req.user!.id, amount, before, after, booking.id, `Bayar laundry #${booking.id}`]
+        [req.user!.id, amount, before, after, booking.id, `Payment for laundry #${booking.id}`]
       );
       await conn.query(
         "UPDATE bookings SET status = 'CONFIRMED', paid_at = NOW() WHERE id = ?",
@@ -174,7 +174,7 @@ export const payBooking = async (req: AuthRequest, res: Response) => {
       };
     });
 
-    return success(res, data, "Laundry berhasil dibayar, siap dimulai");
+    return success(res, data, "Laundry paid, ready to start");
   } catch (err: any) {
     if (err instanceof Error) return fail(res, err.message, 400);
     console.error(err);
@@ -184,35 +184,35 @@ export const payBooking = async (req: AuthRequest, res: Response) => {
 
 export const cancelBooking = async (req: AuthRequest, res: Response) => {
   const booking: any = await queryOne("SELECT * FROM bookings WHERE id = ?", [req.params.id]);
-  if (!booking) return fail(res, "Laundry tidak ditemukan", 404);
+  if (!booking) return fail(res, "Laundry not found", 404);
   if (booking.user_id !== req.user!.id && req.user!.role !== "ADMIN") {
-    return fail(res, "Laundry ini bukan milikmu", 403);
+    return fail(res, "This laundry isn't yours", 403);
   }
   if (!["PENDING", "CONFIRMED"].includes(booking.status)) {
-    return fail(res, `Laundry berstatus ${booking.status}, tidak bisa dibatalkan`, 409);
+    return fail(res, `Laundry is ${booking.status}, can't be cancelled`, 409);
   }
 
   const { machineColumn, table } = machineInfo(booking);
   const data = await withTransaction(async (conn) => {
-    const refund = await refundBooking(conn, booking, `Refund pembatalan laundry #${booking.id}`);
+    const refund = await refundBooking(conn, booking, `Refund for cancelled laundry #${booking.id}`);
     await conn.query("UPDATE bookings SET status = 'CANCELLED' WHERE id = ?", [booking.id]);
     await conn.query(`UPDATE ${table} SET status = 'AVAILABLE' WHERE id = ?`, [booking[machineColumn]]);
     return { booking_id: booking.id, status: "CANCELLED", refunded: refund };
   });
 
-  return success(res, data, "Laundry berhasil dibatalkan");
+  return success(res, data, "Laundry cancelled");
 };
 
 export const startLaundry = async (req: AuthRequest, res: Response) => {
   const booking: any = await queryOne("SELECT * FROM bookings WHERE id = ?", [req.params.id]);
-  if (!booking) return fail(res, "Laundry tidak ditemukan", 404);
+  if (!booking) return fail(res, "Laundry not found", 404);
   if (booking.user_id !== req.user!.id && req.user!.role === "USER") {
-    return fail(res, "Laundry ini bukan milikmu", 403);
+    return fail(res, "This laundry isn't yours", 403);
   }
   if (booking.status !== "CONFIRMED") {
-    return fail(res, "Laundry hanya bisa dimulai setelah dibayar", 409);
+    return fail(res, "Laundry can only start after payment", 409);
   }
-  if (!req.file) return fail(res, "Foto wajib diupload (field: photo)", 400);
+  if (!req.file) return fail(res, "Photo is required (field: photo)", 400);
 
   const image = await uploadImage(req.file.buffer, FOLDERS.photoStart);
   const startTime = nowWibTime();
@@ -239,7 +239,7 @@ export const startLaundry = async (req: AuthRequest, res: Response) => {
       started_at: new Date().toISOString(),
       duration_minutes: DURATION_MINUTES,
     },
-    "Laundry dimulai, mesin berjalan 25 menit"
+    "Laundry started, machine will run for 25 minutes"
   );
 };
 
@@ -247,7 +247,7 @@ export const updateBookingStatus = async (req: AuthRequest, res: Response) => {
   try {
     const { status } = updateStatusSchema.parse(req.body);
     const booking: any = await queryOne("SELECT * FROM bookings WHERE id = ?", [req.params.id]);
-    if (!booking) return fail(res, "Laundry tidak ditemukan", 404);
+    if (!booking) return fail(res, "Laundry not found", 404);
 
     const { machineColumn, table } = machineInfo(booking);
     const fields: string[] = ["status = ?"];
@@ -265,7 +265,7 @@ export const updateBookingStatus = async (req: AuthRequest, res: Response) => {
     } else if (status === "IN_PROGRESS") {
       await pool.query(`UPDATE ${table} SET status = 'IN_USE' WHERE id = ?`, [booking[machineColumn]]);
     }
-    return success(res, { booking_id: booking.id, status }, "Status laundry diperbarui");
+    return success(res, { booking_id: booking.id, status }, "Laundry status updated");
   } catch (err: any) {
     if (err.name === "ZodError") return fail(res, err.errors.map((issue: any) => issue.message).join(", "), 400);
     console.error(err);
@@ -275,15 +275,15 @@ export const updateBookingStatus = async (req: AuthRequest, res: Response) => {
 
 export const deleteBooking = async (req: AuthRequest, res: Response) => {
   const booking: any = await queryOne("SELECT * FROM bookings WHERE id = ?", [req.params.id]);
-  if (!booking) return fail(res, "Laundry tidak ditemukan", 404);
+  if (!booking) return fail(res, "Laundry not found", 404);
 
   const { machineColumn, table } = machineInfo(booking);
   const data = await withTransaction(async (conn) => {
-    const refund = await refundBooking(conn, booking, `Refund hapus laundry #${booking.id} oleh admin`);
+    const refund = await refundBooking(conn, booking, `Refund for laundry #${booking.id} deleted by admin`);
     await conn.query("DELETE FROM bookings WHERE id = ?", [booking.id]);
     await conn.query(`UPDATE ${table} SET status = 'AVAILABLE' WHERE id = ?`, [booking[machineColumn]]);
     return { booking_id: booking.id, deleted: true, refunded: refund };
   });
 
-  return success(res, data, "Laundry berhasil dihapus permanen oleh admin");
+  return success(res, data, "Laundry permanently deleted by admin");
 };

@@ -24,9 +24,8 @@ const run = async () => {
 
   try {
     await conn.query(sql);
-    console.log("✅ Migrasi selesai: semua tabel berhasil dibuat/diperbarui");
+    console.log("✅ Migration done: all tables created/updated");
 
-    // Cek dan tambah kolom last_booked_at di washing_machines & drying_machines jika belum ada
     const checkMachineCol = async (tableName: string) => {
       const [existing] = await conn.query(
         `SELECT COLUMN_NAME FROM information_schema.COLUMNS
@@ -36,16 +35,16 @@ const run = async () => {
       const cols = existing as { COLUMN_NAME: string }[];
       if (cols.length === 0) {
         await conn.query(`ALTER TABLE ${tableName} ADD COLUMN last_booked_at DATETIME NULL`);
-        console.log(`✅ Kolom 'last_booked_at' pada tabel ${tableName} berhasil ditambahkan`);
+        console.log(`✅ Column 'last_booked_at' added to ${tableName}`);
       }
     };
 
     await checkMachineCol('washing_machines');
     await checkMachineCol('drying_machines');
 
-    console.log("✅ Migrasi selesai: semua tabel berhasil dibuat/diperbarui");
+    console.log("✅ Migration done: all tables created/updated");
   } catch (err) {
-    console.error("❌ Migrasi gagal:", err);
+    console.error("❌ Migration failed:", err);
     process.exitCode = 1;
   } finally {
     await conn.end();

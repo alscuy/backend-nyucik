@@ -1,9 +1,9 @@
 import { z } from "zod";
 
 export const washingMachineSchema = z.object({
-  code: z.string().min(1, "Kode mesin wajib diisi"),
-  capacity_kg: z.coerce.number().int().positive("Kapasitas wajib diisi"),
-  price_per_use: z.coerce.number().positive("Harga per pakai wajib diisi"),
+  code: z.string().min(1, "Machine code is required"),
+  capacity_kg: z.coerce.number().int().positive("Capacity is required"),
+  price_per_use: z.coerce.number().positive("Price per use is required"),
   status: z
     .enum(["AVAILABLE", "BOOKED", "IN_USE", "MAINTENANCE"])
     .optional()
@@ -12,8 +12,8 @@ export const washingMachineSchema = z.object({
 });
 
 export const dryingMachineSchema = z.object({
-  code: z.string().min(1, "Kode mesin wajib diisi"),
-  price_per_use: z.coerce.number().positive("Harga per pakai wajib diisi"),
+  code: z.string().min(1, "Machine code is required"),
+  price_per_use: z.coerce.number().positive("Price per use is required"),
   status: z
     .enum(["AVAILABLE", "BOOKED", "IN_USE", "MAINTENANCE"])
     .optional()
@@ -23,6 +23,6 @@ export const dryingMachineSchema = z.object({
 
 export const machineStatusSchema = z.object({
   status: z.enum(["AVAILABLE", "BOOKED", "IN_USE", "MAINTENANCE"], {
-    message: "Status mesin tidak valid",
+    message: "Invalid machine status",
   }),
 });

@@ -24,11 +24,11 @@ const run = async () => {
 
   try {
     await conn.query(sql);
-    console.log("✅ Seed selesai! Akun testing:");
+    console.log("✅ Seed done! Test accounts:");
     console.log("   ADMIN -> admin@nyucik.com / admin123");
     console.log("   USER  -> user@nyucik.com  / user123");
   } catch (err) {
-    console.error("❌ Seed gagal:", err);
+    console.error("❌ Seed failed:", err);
     process.exitCode = 1;
   } finally {
     await conn.end();

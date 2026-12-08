@@ -2,18 +2,16 @@ import { pool } from "../config/database";
 import { refundBooking, machineInfo } from "./booking.service";
 
 const FIVE_MINUTES_MS = 5 * 60 * 1000;
-const CHECK_INTERVAL_MS = 60 * 1000; // cek tiap 1 menit
+const CHECK_INTERVAL_MS = 60 * 1000;
 
 /**
- * Auto-cancel mesin dan booking yang statusnya BOOKED / PENDING/CONFIRMED (jika belum bayar/mulai)
- * lebih dari 5 menit sejak dibuat/dipesan.
+ * Auto-cancel machines and bookings with BOOKED / PENDING / CONFIRMED status
+ * (if not paid/started) for more than 5 minutes since creation/booking.
  */
 export const autoCancelExpiredBookings = async () => {
   try {
     const batasWaktu = new Date(Date.now() - FIVE_MINUTES_MS);
 
-    // 1. Cari booking yang PENDING (belum bayar) atau CONFIRMED (belum mulai cuci)
-    // yang dibuat lebih dari 5 menit lalu
     const [expiredBookings]: any = await pool.query(
       `SELECT id, user_id, machine_type, washing_machine_id, drying_machine_id, total_price, status
        FROM bookings
@@ -26,7 +24,6 @@ export const autoCancelExpiredBookings = async () => {
         try {
           await conn.beginTransaction();
 
-          // Jika status CONFIRMED (sudah bayar), refund saldo user
           if (booking.status === 'CONFIRMED') {
             const [userRows]: any = await conn.query(
               "SELECT balance FROM users WHERE id = ? FOR UPDATE",
@@ -46,10 +43,8 @@ export const autoCancelExpiredBookings = async () => {
             }
           }
 
-          // Ubah status booking jadi CANCELLED
           await conn.query("UPDATE bookings SET status = 'CANCELLED' WHERE id = ?", [booking.id]);
 
-          // Kembalikan status mesin jadi AVAILABLE
           const { machineColumn, table } = machineInfo(booking);
           const machineId = booking[machineColumn];
           if (machineId) {
@@ -66,7 +61,6 @@ export const autoCancelExpiredBookings = async () => {
       });
     }
 
-    // 2. Jaga-jaga: Mesin cuci & pengering yang statusnya BOOKED tapi tidak ada booking aktif, reset ke AVAILABLE
     await pool.query(
       `UPDATE washing_machines
        SET status = 'AVAILABLE', last_booked_at = NULL
@@ -86,7 +80,7 @@ export const autoCancelExpiredBookings = async () => {
 };
 
 export const startAutoCancelScheduler = () => {
-  console.log("[Auto-Cancel] Scheduler aktif - cek setiap 1 menit");
+  console.log("[Auto-Cancel] Scheduler active - checks every 1 minute");
   autoCancelExpiredBookings();
   setInterval(autoCancelExpiredBookings, CHECK_INTERVAL_MS);
 };

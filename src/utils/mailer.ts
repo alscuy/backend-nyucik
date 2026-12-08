@@ -15,13 +15,13 @@ export const sendOTPEmail = async (to: string, otp: string) => {
   const mailOptions = {
     from: `"Nyucik Laundry" <${process.env.EMAIL_USER}>`,
     to,
-    subject: "Kode OTP Verifikasi Akun Nyucik",
+    subject: "Nyucik Account Verification Code",
     html: `
       <div style="font-family: Arial, sans-serif; background: #f4f6f8; color: #222; padding: 40px; text-align: center;">
-        <h2 style="color:#0b7285;">Verifikasi Email Nyucik</h2>
-        <p>Gunakan kode OTP di bawah ini untuk mengaktifkan akun laundry kamu:</p>
+        <h2 style="color:#0b7285;">Verify Your Nyucik Email</h2>
+        <p>Use the code below to activate your laundry account:</p>
         <h1 style="font-size: 48px; letter-spacing: 10px; background: #0b7285; color: #fff; display: inline-block; padding: 10px 24px; border-radius: 8px;">${otp}</h1>
-        <p>Kode ini berlaku selama <b>5 menit</b> dan hanya bisa dipakai <b>1 kali</b>. Jangan bagikan kode ini kepada siapa pun.</p>
+        <p>This code expires in <b>5 minutes</b> and can only be used <b>once</b>. Don't share it with anyone.</p>
       </div>
     `,
   };

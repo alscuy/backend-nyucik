@@ -10,8 +10,8 @@ const apiKey = () => env("KIPAY_API_KEY");
 export const kipayEnabled = () => Boolean(apiKey());
 
 /**
- * Link halaman pembayaran publik milik project.
- * Dipakai sebagai fallback kalau transaksi perlu dibuka di browser.
+ * Public payment page link for the project.
+ * Used as a fallback when a transaction needs to be opened in a browser.
  */
 export const kipayPaymentUrl = (): string | null => {
   const custom = env("KIPAY_PAYMENT_URL");
@@ -57,7 +57,7 @@ const mapTransaction = (data: any): KipayTransaction => ({
 
 const request = async <T>(path: string, init?: RequestInit): Promise<T> => {
   if (!kipayEnabled()) {
-    throw new Error("KiPay belum dikonfigurasi (KIPAY_API_KEY)");
+    throw new Error("KiPay is not configured (KIPAY_API_KEY)");
   }
 
   const response = await fetch(
@@ -102,13 +102,13 @@ export const createKipayTransaction = async (
 
   const transaction = mapTransaction(data);
   if (!transaction.trxId || !transaction.qrPayload) {
-    throw new Error("KiPay tidak mengembalikan transaksi/QR yang valid");
+    throw new Error("KiPay did not return a valid transaction/QR");
   }
 
   if (transaction.mode === "sandbox") {
     console.warn(
-      "[KiPay] Transaksi dibuat dalam mode sandbox. " +
-        "Gunakan API key project production untuk pembayaran QRIS nyata."
+      "[KiPay] Transaction created in sandbox mode. " +
+        "Use a production project API key for real QRIS payments."
     );
   }
 
@@ -125,14 +125,14 @@ export const getKipayTransaction = async (
 
   const transaction = mapTransaction(data);
   if (!transaction.trxId) {
-    throw new Error("KiPay tidak mengembalikan detail transaksi yang valid");
+    throw new Error("KiPay did not return valid transaction details");
   }
   return transaction;
 };
 
 /**
- * Simulasi pembayaran sandbox KiPay.
- * Hanya berlaku untuk project sandbox (project production akan menolak).
+ * Simulate a KiPay sandbox payment.
+ * Only works for sandbox projects (production projects will reject it).
  */
 export const simulateKipayTransaction = async (
   trxId: string,

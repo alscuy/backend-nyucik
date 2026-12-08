@@ -9,6 +9,6 @@ export const success = (
 
 export const fail = (
   res: Response,
-  message = "Terjadi kesalahan pada server",
+  message = "Internal server error",
   status = 500
 ) => res.status(status).json({ success: false, message });

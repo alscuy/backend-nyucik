@@ -13,23 +13,23 @@ export const authenticate = (
 ) => {
   const authHeader = req.headers.authorization;
   if (!authHeader || !authHeader.startsWith("Bearer ")) {
-    return fail(response, "Token tidak ditemukan atau format salah", 401);
+    return fail(response, "Token missing or malformed", 401);
   }
   try {
     const token = authHeader.split(" ")[1];
     req.user = verifyToken(token);
     next();
   } catch {
-    return fail(response, "Token tidak valid atau expired", 401);
+    return fail(response, "Invalid or expired token", 401);
   }
 };
 
 export const requireRole =
   (...roles: string[]) =>
   (req: AuthRequest, res: Response, next: NextFunction) => {
-    if (!req.user) return fail(res, "Token tidak ditemukan", 401);
+    if (!req.user) return fail(res, "Token missing", 401);
     if (!roles.includes(req.user.role))
-      return fail(res, "Kamu tidak punya akses ke endpoint ini", 403);
+      return fail(res, "Access denied", 403);
     next();
   };
 

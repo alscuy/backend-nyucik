@@ -14,7 +14,6 @@ import { AuthRequest } from "../middlewares/auth.middleware";
 const MIN_TOPUP = 10000;
 const MAX_TOPUP = 10000000;
 
-/// Format tanggal WIB "YYYY-MM-DD HH:mm:ss" untuk kolom DATETIME.
 const wibDateTime = (date: Date): string =>
   new Intl.DateTimeFormat("sv-SE", {
     timeZone: "Asia/Jakarta",
@@ -34,7 +33,7 @@ const hasExpired = (value?: string | null): boolean => {
 
 export const getBalance = async (req: AuthRequest, res: Response) => {
   const user: any = await queryOne("SELECT balance FROM users WHERE id = ?", [req.user!.id]);
-  return success(res, { balance: Number(user.balance) }, "Saldo berhasil diambil");
+  return success(res, { balance: Number(user.balance) }, "Balance fetched");
 };
 
 export const getWalletTransactions = async (req: AuthRequest, res: Response) => {
@@ -49,7 +48,7 @@ export const getWalletTransactions = async (req: AuthRequest, res: Response) => 
     row.balance_before = Number(row.balance_before);
     row.balance_after = Number(row.balance_after);
   });
-  return success(res, rows, "Riwayat saldo berhasil diambil");
+  return success(res, rows, "Balance history fetched");
 };
 
 const creditTopUp = async (topUp: any) =>
@@ -86,7 +85,7 @@ const creditTopUp = async (topUp: any) =>
         before,
         after,
         topUp.id,
-        `Top up saldo via QRIS KiPay (${topUp.reference})`,
+        `Top up via QRIS KiPay (${topUp.reference})`,
       ]
     );
     return { credited: true, balance: after };
@@ -95,12 +94,12 @@ const creditTopUp = async (topUp: any) =>
 export const createTopUp = async (req: AuthRequest, res: Response) => {
   try {
     const amount = Number(req.body.amount);
-    if (!amount || isNaN(amount)) return badRequest("Nominal top up wajib diisi");
-    if (amount < MIN_TOPUP) return badRequest(`Minimal top up Rp${MIN_TOPUP.toLocaleString("id-ID")}`);
-    if (amount > MAX_TOPUP) return badRequest(`Maksimal top up Rp${MAX_TOPUP.toLocaleString("id-ID")}`);
+    if (!amount || isNaN(amount)) return badRequest("Top up amount is required");
+    if (amount < MIN_TOPUP) return badRequest(`Minimum top up is Rp${MIN_TOPUP.toLocaleString("id-ID")}`);
+    if (amount > MAX_TOPUP) return badRequest(`Maximum top up is Rp${MAX_TOPUP.toLocaleString("id-ID")}`);
 
     if (!kipayEnabled()) {
-      return fail(res, "Pembayaran QRIS belum dikonfigurasi di server", 503);
+      return fail(res, "QRIS payment is not configured on the server", 503);
     }
 
     const note = `NYUCIK-TOPUP-${req.user!.id}-${Date.now()}`;
@@ -146,12 +145,12 @@ export const createTopUp = async (req: AuthRequest, res: Response) => {
         expires_at: expiresAt,
         status: "PENDING",
       },
-      `QRIS dibuat. Bayar sebelum ${expiresAt.slice(11, 16)} WIB.`,
+      `QRIS created. Pay before ${expiresAt.slice(11, 16)} WIB.`,
       201
     );
   } catch (err: any) {
     console.error("KiPay create error:", err?.message || err);
-    return fail(res, err?.message || "Gagal membuat QRIS KiPay", 502);
+    return fail(res, err?.message || "Failed to create KiPay QRIS", 502);
   }
 };
 
@@ -167,7 +166,7 @@ export const getTopUps = async (req: AuthRequest, res: Response) => {
     row.amount = Number(row.amount);
     row.unique_code = Number(row.unique_code || 0);
   });
-  return success(res, rows, "Riwayat top up berhasil diambil");
+  return success(res, rows, "Top up history fetched");
 };
 
 export const payTopUp = async (req: AuthRequest, res: Response) => {
@@ -175,25 +174,25 @@ export const payTopUp = async (req: AuthRequest, res: Response) => {
     req.params.id,
     req.user!.id,
   ]);
-  if (!topUp) return fail(res, "Top up tidak ditemukan", 404);
+  if (!topUp) return fail(res, "Top up not found", 404);
 
   if (topUp.status === "PAID") {
     const user: any = await queryOne("SELECT balance FROM users WHERE id = ?", [req.user!.id]);
     return success(
       res,
       { top_up_id: topUp.id, status: "PAID", balance: Number(user.balance) },
-      "Top up ini sudah dibayar"
+      "This top up is already paid"
     );
   }
 
   if (!["PENDING", "EXPIRED", "FAILED"].includes(topUp.status)) {
-    return fail(res, "Top up ini tidak bisa dibayar", 409);
+    return fail(res, "This top up can't be paid", 409);
   }
 
   if (topUp.provider !== "KIPAY") {
     return fail(
       res,
-      "Top up ini memakai metode pembayaran lama. Silakan buat top up baru.",
+      "This top up uses an old payment method. Please create a new top up.",
       409
     );
   }
@@ -213,12 +212,12 @@ export const payTopUp = async (req: AuthRequest, res: Response) => {
         hasExpired(check.expiresAt);
       if (expired) {
         await pool.query("UPDATE top_ups SET status = 'EXPIRED' WHERE id = ?", [topUp.id]);
-        return fail(res, "QRIS sudah kedaluwarsa. Buat QRIS baru untuk top up.", 409);
+        return fail(res, "QRIS expired. Create a new QRIS to top up.", 409);
       }
       return fail(
         res,
-        `Pembayaran belum masuk (${check.status || "menunggu"}). ` +
-          "Selesaikan pembayaran QRIS lalu tekan Cek Pembayaran lagi.",
+        `Payment not received yet (${check.status || "pending"}). ` +
+          "Finish the QRIS payment, then press Check Payment again.",
         409
       );
     }
@@ -227,78 +226,78 @@ export const payTopUp = async (req: AuthRequest, res: Response) => {
     return success(
       res,
       { top_up_id: topUp.id, status: "PAID", balance: result.balance },
-      result.credited ? "Pembayaran berhasil, saldo bertambah" : "Top up ini sudah dibayar"
+      result.credited ? "Payment successful, balance updated" : "This top up is already paid"
     );
   } catch (err: any) {
     console.error("KiPay check error:", err?.message || err);
-    return fail(res, `Gagal cek pembayaran: ${err?.message || "coba lagi"}`, 502);
+    return fail(res, `Failed to check payment: ${err?.message || "try again"}`, 502);
   }
 };
 
 /**
- * Simulasi pembayaran sandbox: tandai transaksi KiPay lunas, lalu saldo masuk.
- * Hanya untuk project sandbox (production akan ditolak oleh KiPay).
+ * Sandbox payment simulation: mark the KiPay transaction as paid, then credit the balance.
+ * Only for sandbox projects (production will be rejected by KiPay).
  */
 export const simulateTopUp = async (req: AuthRequest, res: Response) => {
   const topUp: any = await queryOne(
     "SELECT * FROM top_ups WHERE id = ? AND user_id = ?",
     [req.params.id, req.user!.id]
   );
-  if (!topUp) return fail(res, "Top up tidak ditemukan", 404);
+  if (!topUp) return fail(res, "Top up not found", 404);
 
   if (topUp.status === "PAID") {
     const user: any = await queryOne("SELECT balance FROM users WHERE id = ?", [req.user!.id]);
     return success(
       res,
       { top_up_id: topUp.id, status: "PAID", balance: Number(user.balance) },
-      "Top up ini sudah dibayar"
+      "This top up is already paid"
     );
   }
 
   if (topUp.provider !== "KIPAY") {
-    return fail(res, "Top up ini memakai metode pembayaran lama", 409);
+    return fail(res, "This top up uses an old payment method", 409);
   }
 
   try {
     const trxId = topUp.provider_ref || topUp.reference;
     const check = await simulateKipayTransaction(trxId);
     if (!["paid", "success", "settled"].includes(check.status)) {
-      return fail(res, "Transaksi belum lunas. Coba lagi.", 409);
+      return fail(res, "Transaction is not paid yet. Try again.", 409);
     }
     const result = await creditTopUp(topUp);
     return success(
       res,
       { top_up_id: topUp.id, status: "PAID", balance: result.balance },
       result.credited
-        ? "Pembayaran simulasi berhasil, saldo bertambah"
-        : "Top up ini sudah dibayar"
+        ? "Simulated payment successful, balance updated"
+        : "This top up is already paid"
     );
   } catch (err: any) {
     console.error("KiPay simulate error:", err?.message || err);
-    return fail(res, `Gagal simulasi pembayaran: ${err?.message || "coba lagi"}`, 502);
+    return fail(res, `Failed to simulate payment: ${err?.message || "try again"}`, 502);
   }
 };
 
 /**
- * Batalkan top up yang masih menunggu pembayaran.
- * Saldo tidak berubah karena transaksi belum pernah masuk.
+ * Cancel a top up that is still waiting for payment.
+ * Balance stays the same because the transaction was never received.
  */
 export const cancelTopUp = async (req: AuthRequest, res: Response) => {
   const topUp: any = await queryOne(
     "SELECT * FROM top_ups WHERE id = ? AND user_id = ?",
     [req.params.id, req.user!.id]
   );
-  if (!topUp) return fail(res, "Top up tidak ditemukan", 404);
+  if (!topUp) return fail(res, "Top up not found", 404);
 
   if (topUp.status === "PAID") {
-    return fail(res, "Top up ini sudah dibayar, tidak bisa dibatalkan", 409);
+    return fail(res, "This top up is already paid, can't be cancelled", 409);
   }
 
   if (topUp.status !== "PENDING") {
     return success(
       res,
       { top_up_id: topUp.id, status: topUp.status },
-      "Top up ini sudah tidak aktif"
+      "This top up is no longer active"
     );
   }
 
@@ -310,6 +309,6 @@ export const cancelTopUp = async (req: AuthRequest, res: Response) => {
   return success(
     res,
     { top_up_id: topUp.id, status: "CANCELLED" },
-    "Top up dibatalkan"
+    "Top up cancelled"
   );
 };

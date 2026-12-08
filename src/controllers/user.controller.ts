@@ -12,9 +12,9 @@ export const getProfile = async (req: AuthRequest, res: Response) => {
     "SELECT id, full_name, email, phone, role, photo_url, balance, is_verified, created_at FROM users WHERE id = ?",
     [req.user!.id]
   );
-  if (!user) return fail(res, "User tidak ditemukan", 404);
+  if (!user) return fail(res, "User not found", 404);
   user.balance = Number(user.balance);
-  return success(res, user, "Profil berhasil diambil");
+  return success(res, user, "Profile fetched");
 };
 
 export const updateProfile = async (req: AuthRequest, res: Response) => {
@@ -27,7 +27,7 @@ export const updateProfile = async (req: AuthRequest, res: Response) => {
         [data.email, req.user!.id]
       );
       if (exist) {
-        return fail(res, "Email sudah dipakai user lain", 409);
+        return fail(res, "Email is already used by another user", 409);
       }
     }
 
@@ -44,7 +44,7 @@ export const updateProfile = async (req: AuthRequest, res: Response) => {
     if (data.phone) { fields.push("phone = ?"); values.push(data.phone); }
     if (photoUrl) { fields.push("photo_url = ?"); values.push(photoUrl); }
 
-    if (fields.length === 0) return fail(res, "Tidak ada data yang diubah", 400);
+    if (fields.length === 0) return fail(res, "No changes provided", 400);
 
     values.push(req.user!.id);
     await pool.query(`UPDATE users SET ${fields.join(", ")} WHERE id = ?`, values);
@@ -55,7 +55,7 @@ export const updateProfile = async (req: AuthRequest, res: Response) => {
     );
     updated.balance = Number(updated.balance);
 
-    return success(res, updated, "Profil berhasil diperbarui");
+    return success(res, updated, "Profile updated");
   } catch (err) {
     if (err instanceof Error && err.name === "ZodError") {
       return fail(res, (err as any).errors.map((e: any) => e.message).join(", "), 400);
@@ -71,12 +71,12 @@ export const changePassword = async (req: AuthRequest, res: Response) => {
     const user: any = await queryOne("SELECT password FROM users WHERE id = ?", [req.user!.id]);
 
     const match = await bcrypt.compare(data.old_password, user.password);
-    if (!match) return fail(res, "Password lama salah", 400);
+    if (!match) return fail(res, "Old password is wrong", 400);
 
     const hashed = await bcrypt.hash(data.new_password, 10);
     await pool.query("UPDATE users SET password = ? WHERE id = ?", [hashed, req.user!.id]);
 
-    return success(res, null, "Password berhasil diubah");
+    return success(res, null, "Password changed");
   } catch (err) {
     if (err instanceof Error && err.name === "ZodError") {
       return fail(res, (err as any).errors.map((e: any) => e.message).join(", "), 400);
@@ -107,7 +107,7 @@ export const myTransactions = async (req: AuthRequest, res: Response) => {
     [req.user!.id]
   );
 
-  return success(res, { bookings, product_orders: orders }, "Riwayat transaksi berhasil diambil");
+  return success(res, { bookings, product_orders: orders }, "Transaction history fetched");
 };
 
 export const myBookings = async (req: AuthRequest, res: Response) => {
@@ -122,5 +122,5 @@ export const myBookings = async (req: AuthRequest, res: Response) => {
     [req.user!.id]
   );
   rows.forEach((row: any) => { row.total_price = Number(row.total_price); });
-  return success(res, rows, "Riwayat laundry berhasil diambil");
+  return success(res, rows, "Laundry history fetched");
 };

@@ -8,6 +8,6 @@ export class HttpError extends Error {
 }
 
 export const badRequest = (message: string) => new HttpError(400, message);
-export const forbidden = (message = "Anda tidak memiliki hak akses") =>
+export const forbidden = (message = "You don't have access") =>
   new HttpError(403, message);
-export const notFound = (message = "Data tidak ditemukan") => new HttpError(404, message);
+export const notFound = (message = "Not found") => new HttpError(404, message);

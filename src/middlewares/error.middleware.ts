@@ -20,12 +20,12 @@ export const errorHandler = (
   }
 
   console.error(err);
-  return res.status(500).json({ success: false, message: "Terjadi kesalahan pada server" });
+  return res.status(500).json({ success: false, message: "Internal server error" });
 };
 
 export const notFoundHandler = (req: Request, res: Response) => {
   res.status(404).json({
     success: false,
-    message: `Route ${req.method} ${req.originalUrl} tidak ditemukan`,
+    message: `Route ${req.method} ${req.originalUrl} not found`,
   });
 };

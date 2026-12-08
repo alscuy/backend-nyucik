@@ -14,12 +14,12 @@ export const listAnnouncements = async (_req: AuthRequest, res: Response) => {
      ORDER BY start_date DESC`,
     [todayWib()]
   );
-  return success(res, rows, "Pengumuman berhasil diambil");
+  return success(res, rows, "Announcements fetched");
 };
 
 export const listAllAnnouncements = async (_req: AuthRequest, res: Response) => {
   const rows = await query("SELECT * FROM announcements ORDER BY start_date DESC");
-  return success(res, rows, "Semua pengumuman berhasil diambil");
+  return success(res, rows, "All announcements fetched");
 };
 
 export const createAnnouncement = async (req: AuthRequest, res: Response) => {
@@ -35,7 +35,7 @@ export const createAnnouncement = async (req: AuthRequest, res: Response) => {
       [data.title, data.content, photoUrl, data.start_date, data.end_date, data.is_active]
     );
     const announcement: any = await queryOne("SELECT * FROM announcements WHERE id = ?", [result[0].insertId]);
-    return success(res, announcement, "Pengumuman berhasil dibuat", 201);
+    return success(res, announcement, "Announcement created", 201);
   } catch (err: any) {
     if (err.name === "ZodError") return fail(res, err.errors.map((issue: any) => issue.message).join(", "), 400);
     console.error(err);
@@ -46,7 +46,7 @@ export const createAnnouncement = async (req: AuthRequest, res: Response) => {
 export const updateAnnouncement = async (req: AuthRequest, res: Response) => {
   try {
     const existing: any = await queryOne("SELECT * FROM announcements WHERE id = ?", [req.params.id]);
-    if (!existing) return notFound("Pengumuman tidak ditemukan");
+    if (!existing) return notFound("Announcement not found");
 
     const data = announcementSchemaBase.partial().parse(req.body);
 
@@ -60,13 +60,13 @@ export const updateAnnouncement = async (req: AuthRequest, res: Response) => {
       values.push(val);
     }
     if (photoUrl) { fields.push("image_url = ?"); values.push(photoUrl); }
-    if (fields.length === 0) return fail(res, "Tidak ada data yang diubah", 400);
+    if (fields.length === 0) return fail(res, "No changes provided", 400);
 
     values.push(req.params.id);
     await pool.query(`UPDATE announcements SET ${fields.join(", ")} WHERE id = ?`, values);
 
     const updated: any = await queryOne("SELECT * FROM announcements WHERE id = ?", [req.params.id]);
-    return success(res, updated, "Pengumuman berhasil diperbarui");
+    return success(res, updated, "Announcement updated");
   } catch (err: any) {
     if (err.name === "ZodError") return fail(res, err.errors.map((issue: any) => issue.message).join(", "), 400);
     console.error(err);
@@ -76,7 +76,7 @@ export const updateAnnouncement = async (req: AuthRequest, res: Response) => {
 
 export const deleteAnnouncement = async (req: AuthRequest, res: Response) => {
   const existing: any = await queryOne("SELECT id FROM announcements WHERE id = ?", [req.params.id]);
-  if (!existing) return notFound("Pengumuman tidak ditemukan");
+  if (!existing) return notFound("Announcement not found");
   await pool.query("DELETE FROM announcements WHERE id = ?", [req.params.id]);
-  return success(res, null, "Pengumuman berhasil dihapus");
+  return success(res, null, "Announcement deleted");
 };
